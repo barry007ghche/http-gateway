@@ -1,0 +1,33 @@
+name: gouqi-gateway-local
+services:
+  etcd:
+    image: registry.k8s.io/etcd:3.5.17-0
+    entrypoint: ["/usr/local/bin/etcd"]
+    command: ["--listen-client-urls=http://0.0.0.0:2379","--advertise-client-urls=http://etcd:2379","--data-dir=/tmp/data"]
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/etcdctl", "endpoint", "health"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  fixture:
+    build:
+      context: ../..
+      dockerfile: deploy/local/Dockerfile
+      args: {TARGET: fixture}
+    depends_on:
+      etcd: {condition: service_healthy}
+    ports: ["127.0.0.1:19900:9900"]
+  gateway:
+    build:
+      context: ../..
+      dockerfile: deploy/local/Dockerfile
+      args: {TARGET: gateway}
+    depends_on:
+      etcd: {condition: service_healthy}
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      LISTEN: ":8080"
+      ADMIN: ":9090"
+      LOCAL_HTTP: "1"
+      POLICY_FILE: /policy/limits.json
+    ports: ["127.0.0.1:18080:8080","127.0.0.1:19090:9090"]
